@@ -3,6 +3,7 @@ import adios2 as ad
 import numpy as np
 from scipy.interpolate import griddata
 import math
+from mesh_search import read_mesh_search
 
 def Grid(Nr,Nz):
   fname=input_dir+'/xgc.mesh.bp'
@@ -99,24 +100,9 @@ def Pot_init(rank):
   global guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd,psi_rz
   fname=input_dir+'/xgc.mesh.bp'
   f=ad.open(fname,'rra')
-  guess_min_r=f.read('guess_min_r')
-  guess_min_z=f.read('guess_min_z')
-  guess_min=np.array([guess_min_r,guess_min_z])
-  inv_d1=f.read('guess_inv_d1')
-  inv_d2=f.read('guess_inv_d2')
-  inv_guess_d=np.array([inv_d1,inv_d2])
-  guess_xtable=f.read('guess_xtable')
-  guess_count=f.read('guess_count')
-  guess_list=f.read('guess_list')
-  mapping=f.read('mapping')
-  nd=f.read('nd_connect_list')  # 0-based C-indexing
-  nd+=1                         # 1-based Fortran-indexing
+  guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd=read_mesh_search(f)
   psi_rz=f.read('psi')
   f.close()
-  mapping=np.transpose(mapping)
-  guess_xtable=np.transpose(guess_xtable)
-  guess_count=np.transpose(guess_count)
-  nd=np.transpose(nd)
   global pot0,dpot
   fname=input_dir+'/'+pot_file
   f=ad.open(fname,'rra')
