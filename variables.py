@@ -69,7 +69,7 @@ def init(pot0fac,dpotfac,Nr,Nz,comm,summation,use_gpu):
     itask1,itask2,ntasks_list=simple_partition(comm,Nr*Nz,size)
     itask1=itask1[rank]
     itask2=itask2[rank]
-    setup.Pot_init(rank,pot0fac,dpotfac)
+    setup.Pot_init(rank,pot0fac,dpotfac,comm)
     setup.grid_deriv_init()
     inode1,inode2,_=simple_partition(comm,setup.nnode,size)
     inode1=inode1[rank]

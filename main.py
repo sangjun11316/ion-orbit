@@ -1,5 +1,13 @@
 import numpy as np
 import math
+from mpi4py import MPI
+import parameters
+from runtime import select_gpu,EV_TO_J
+
+comm=MPI.COMM_WORLD
+parameters.configure()
+parameters.initialize(comm)
+
 import setup
 import myinterp
 from parameters import partition_opt,bp_write,qi,mi,Ti,f0_vp_max,f0_smu_max,pot0fac,dpotfac,\
@@ -7,24 +15,20 @@ from parameters import partition_opt,bp_write,qi,mi,Ti,f0_vp_max,f0_smu_max,pot0
                        gyro_E,write_parameters
 if gyro_E: from parameters import ngyro
 import variables as var
-from mpi4py import MPI
 if debug: import plots
 import time
 import orbit2d as orbit
 
 #MPI is automatically initialized when imported; likewise, no need to call finalize.
-comm = MPI.COMM_WORLD
 size = comm.Get_size()
 rank = comm.Get_rank()
-try:
+use_gpu=select_gpu(comm,parameters.gpu_mode)
+if use_gpu:
   import cupy as cp
-  if rank==0: print('Using CuPy for GPU acceleration.\nOrbits are not outputed to debug_dir in GPU mode.')
-  use_gpu=True
-except:
-  use_gpu=False
+  if rank==0: print('Using CuPy for GPU acceleration.',flush=True)
 
 #initialize some global variables
-vt=np.sqrt(1.60217662E-19*Ti/mi) #thermal speed
+vt=np.sqrt(EV_TO_J*Ti/mi) #thermal speed
 t_beg=time.time()
 var.init(pot0fac,dpotfac,Nr,Nz,comm,MPI.SUM,use_gpu)
 myinterp.init(var.R,var.Z)

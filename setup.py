@@ -3,14 +3,15 @@ from xgc_io import open_bp, open_step
 import numpy as np
 from scipy.interpolate import griddata
 import math
-from mesh_search import read_mesh_search
+from mesh_search import read_mesh_search,read_bfield,read_gradient
 from potential import reference_potential
 
 def Grid(Nr,Nz):
   fname=input_dir+'/xgc.mesh.bp'
   f=open_bp(fname,'rra')
   rz=f.read('rz')
-  psi_rz=f.read('psi')
+  psi_rz=np.asarray(f.read('psi')).reshape(-1)
+  if len(psi_rz)!=len(rz): raise ValueError('XGC psi and rz have different node counts')
   f.close()
   fname=input_dir+'/xgc.equil.bp'
   f=open_bp(fname,'rra')
@@ -80,7 +81,7 @@ def Bfield(rz,rlin,zlin,itask1,itask2):
   global B
   fname=input_dir+'/xgc.bfield.bp'
   f=open_bp(fname,'rra')
-  B=f.read('bfield')
+  B=read_bfield(f,len(rz))
   f.close()
   R,Z=np.meshgrid(rlin,zlin)
   if(itask1<=1)and(1<=itask2):
@@ -97,7 +98,7 @@ def Bfield(rz,rlin,zlin,itask1,itask2):
     Bphi=np.zeros(np.shape(R),dtype=float)
   return Br,Bz,Bphi
 
-def Pot_init(rank,pot0fac,dpotfac):
+def Pot_init(rank,pot0fac,dpotfac,comm):
   global guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd,psi_rz
   fname=input_dir+'/xgc.mesh.bp'
   f=open_bp(fname,'rra')
@@ -106,7 +107,8 @@ def Pot_init(rank,pot0fac,dpotfac):
   f.close()
   global pot0,dpot
   from parameters import pot_steps
-  pot0,dpot=reference_potential(input_dir,xgc,pot_file,pot_steps,len(psi_rz))
+  from runtime import on_rank_zero
+  pot0,dpot=on_rank_zero(comm,lambda:reference_potential(input_dir,xgc,pot_file,pot_steps,len(psi_rz)))
   pot0*=pot0fac
   dpot*=dpotfac
   if rank==0: print('Using toroidally averaged reference potential',flush=True)
@@ -116,21 +118,12 @@ def grid_deriv_init():
   global nelement_r,eindex_r,value_r,nelement_z,eindex_z,value_z,basis,nnode
   fname=input_dir+'/xgc.grad_rz.bp'
   fid=open_bp(fname,'rra')
-  nelement_r=fid.read('nelement_r')
-  eindex_r=fid.read('eindex_r')
-  value_r=fid.read('value_r')
-  nelement_z=fid.read('nelement_z')
-  eindex_z=fid.read('eindex_z')
-  value_z=fid.read('value_z')
-  basis=fid.read('basis')
-  nnode=len(basis)
-
-  nelement_r=np.transpose(nelement_r)
-  eindex_r=np.transpose(eindex_r)
-  value_r=np.transpose(value_r)
-  nelement_z=np.transpose(nelement_z)
-  eindex_z=np.transpose(eindex_z)
-  value_z=np.transpose(value_z)
+  basis=np.asarray(fid.read('basis'),dtype=np.int32).reshape(-1)
+  nnode=len(psi_rz)
+  if basis.shape!=(nnode,) or not np.isin(basis,[0,1]).all():
+    raise ValueError('XGC gradient basis does not match the mesh')
+  nelement_r,eindex_r,value_r=read_gradient(fid,'r',nnode)
+  nelement_z,eindex_z,value_z=read_gradient(fid,'z',nnode)
   fid.close()
   return
 

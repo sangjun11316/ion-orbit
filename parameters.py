@@ -6,8 +6,8 @@ determine_loss=False
 gyro_E=True
 ngyro=8
 #All paramers are in mks unit except Ti
-qi=1.60217662E-19#ion charge
-mi=2*1.67262192369E-27#ion mass
+qi=None # defaults to main ion charge from xgc.units.bp
+mi=None # defaults to main ion mass from xgc.units.bp
 Ti=270#ion temperature in eV
 #f0_vp/smu_max could be the same as in the XGC input, but that's not required
 f0_vp_max=5. #maximum v_\para normalized by vt
@@ -29,13 +29,14 @@ Nz=1000
 #options: 'linear', 'nearest', 'cubic'
 interp_method='cubic'
 #number of elements in mu, Pphi, H, and t
-partition_opt=True#optimize orbit partition to reduce load imbalance, need input_dir/tau.txt
+partition_opt=True # reuse input_dir/time.txt if available
+gpu_mode='auto' # auto, cpu, or gpu
 nmu=60
 nPphi=60
 nH=120
 nt=200
 max_step=1E4 #max number of time steps for orbit integration
-dt_xgc=3.9515E-7 #simulation time step size of XGC
+dt_xgc=None # defaults to physical time step from xgc.units.bp
 nsteps=1 #the orbit-integration timestep is dt_orb=dt_xgc/nsteps
 #parameters for finding the surface
 surf_psin=0.982 #normalized psi, psin=1 for the LCFS
@@ -48,6 +49,37 @@ cross_disttol=0.005 #percentage
 #for debug
 debug=False
 debug_dir='debug_dir'
+
+def configure(argv=None):
+  import argparse
+  global xgc,input_dir,pot_file,pot_steps,gpu_mode
+  parser=argparse.ArgumentParser(description='Integrate ion orbits from XGC output')
+  parser.add_argument('--xgc',choices=('xgc1','xgca'),default=xgc)
+  parser.add_argument('--input-dir',default=input_dir)
+  parser.add_argument('--pot-file',default=pot_file)
+  parser.add_argument('--pot-step',type=int,action='append',default=None,
+                      help='Global step; repeat this option to time-average')
+  parser.add_argument('--gpu-mode',choices=('auto','cpu','gpu'),default=gpu_mode)
+  args=parser.parse_args(argv)
+  xgc,input_dir,pot_file,gpu_mode=args.xgc,args.input_dir,args.pot_file,args.gpu_mode
+  if args.pot_step is not None: pot_steps=args.pot_step
+
+def initialize(comm):
+  from runtime import on_rank_zero,require_files,read_units
+  from pathlib import Path
+  global mi,qi,dt_xgc,partition_opt
+  def preflight():
+    names=['xgc.mesh.bp','xgc.equil.bp','xgc.bfield.bp','xgc.units.bp']
+    if pot0fac!=0 or dpotfac!=0:
+      names.append('xgc.grad_rz.bp')
+    require_files(input_dir,names)
+    return read_units(input_dir,mi,qi,dt_xgc), (Path(input_dir)/'time.txt').is_file()
+  (mi,qi,dt_xgc),have_partition=on_rank_zero(comm,preflight)
+  if partition_opt and not have_partition:
+    if comm.Get_rank()==0: print('No prior time.txt; using equal orbit partitions.',flush=True)
+    partition_opt=False
+  if comm.Get_rank()==0:
+    print(f'Main ion mass={mi:g} kg, charge={qi:g} C, dt={dt_xgc:g} s',flush=True)
 
 def write_parameters(output):
   import numpy as np
