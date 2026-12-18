@@ -115,6 +115,8 @@ def Pot_init(rank,pot0fac,dpotfac,comm):
   return
 
 def grid_deriv_init():
+  from runtime import gradient_bp_sign
+  global bp_sign
   global nelement_r,eindex_r,value_r,nelement_z,eindex_z,value_z,basis,nnode
   fname=input_dir+'/xgc.grad_rz.bp'
   fid=open_bp(fname,'rra')
@@ -125,6 +127,7 @@ def grid_deriv_init():
   nelement_r,eindex_r,value_r=read_gradient(fid,'r',nnode)
   nelement_z,eindex_z,value_z=read_gradient(fid,'z',nnode)
   fid.close()
+  bp_sign=gradient_bp_sign(input_dir,basis)
   return
 
 def grid_deriv(inode1,inode2,fld):
@@ -143,9 +146,10 @@ def grid_deriv(inode1,inode2,fld):
       dfdr[i]=dfdpsi[i]
       dfdz[i]=dfdtheta[i]
     else:
-      tmp=np.sqrt(B[0,i]**2+B[1,i]**2)
-      dfdr[i]=(dfdpsi[i]*B[1,i]+dfdtheta[i]*B[0,i])/tmp
-      dfdz[i]=(-dfdpsi[i]*B[0,i]+dfdtheta[i]*B[1,i])/tmp
+      # Bp = bp_sign * |Bp| * e_theta. The gradient axes do not reverse.
+      scale=bp_sign/np.hypot(B[0,i],B[1,i])
+      dfdr[i]=scale*(dfdpsi[i]*B[1,i]+dfdtheta[i]*B[0,i])
+      dfdz[i]=scale*(-dfdpsi[i]*B[0,i]+dfdtheta[i]*B[1,i])
 
   return dfdr,dfdz
 

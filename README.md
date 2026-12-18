@@ -40,6 +40,11 @@ Use `--gpu-mode cpu` for a CPU run or `--gpu-mode auto` to select CUDA when
 available on all ranks. A first run without `time.txt` uses equal orbit
 partitions.
 
+For flux-aligned gradient rows (`basis=0`), the conversion to R and Z uses
+`bp_sign` from `xgc.equil.bp`. This preserves XGC's direction of increasing
+psi when the poloidal field is reversed. Cylindrical rows (`basis=1`) use
+the original derivatives directly.
+
 ## Tests
 
 ```bash
