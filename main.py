@@ -261,6 +261,13 @@ if rank==0:
   output.write('%8d'%-1)
 comm.barrier()
 
+def write_reference_potential(output):
+  count=[len(var.rz)]
+  output.write('reference_pot0',setup.pot0,count,[0],count)
+  output.write('reference_dpot',setup.dpot,count,[0],count)
+  shape=[len(var.rz),2]
+  output.write('reference_rz',var.rz,shape,[0,0],shape)
+
 #the following are for xgc to read
 adios2_mpi=False
 if bp_write:
@@ -349,6 +356,7 @@ if (rank==0)and(not bp_write):
 elif (rank==0)and(bp_write)and(not adios2_mpi):
   output=open_bp('orbit.bp','w')
   write_parameters(output)
+  write_reference_potential(output)
   #nmu, nPphi, nH, nt
   output.write('nmu',np.array(nmu))
   output.write('nPphi',np.array(nPphi))
@@ -389,6 +397,7 @@ elif (rank==0)and(bp_write)and(not adios2_mpi):
   output.close()
 elif (bp_write)and(adios2_mpi):
   write_parameters(output)
+  if rank==0: write_reference_potential(output)
   output.write('nmu',np.array(nmu))
   output.write('nPphi',np.array(nPphi))
   output.write('nH',np.array(nH))

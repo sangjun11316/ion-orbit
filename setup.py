@@ -4,6 +4,7 @@ import numpy as np
 from scipy.interpolate import griddata
 import math
 from mesh_search import read_mesh_search
+from potential import reference_potential
 
 def Grid(Nr,Nz):
   fname=input_dir+'/xgc.mesh.bp'
@@ -96,7 +97,7 @@ def Bfield(rz,rlin,zlin,itask1,itask2):
     Bphi=np.zeros(np.shape(R),dtype=float)
   return Br,Bz,Bphi
 
-def Pot_init(rank):
+def Pot_init(rank,pot0fac,dpotfac):
   global guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd,psi_rz
   fname=input_dir+'/xgc.mesh.bp'
   f=open_bp(fname,'rra')
@@ -104,16 +105,11 @@ def Pot_init(rank):
   psi_rz=f.read('psi')
   f.close()
   global pot0,dpot
-  fname=input_dir+'/'+pot_file
-  f=open_bp(fname,'rra')
-  pot0=f.read('pot0')
-  dpot=f.read('dpot')
-  f.close()
-  if xgc=='xgc1':
-    if rank==0: print('xgc=xgc1, apply toroidal average to dpot.',flush=True)
-    dpot=np.mean(dpot,axis=0)
-  else:
-    dpot=np.squeeze(dpot)
+  from parameters import pot_steps
+  pot0,dpot=reference_potential(input_dir,xgc,pot_file,pot_steps,len(psi_rz))
+  pot0*=pot0fac
+  dpot*=dpotfac
+  if rank==0: print('Using toroidally averaged reference potential',flush=True)
   return
 
 def grid_deriv_init():

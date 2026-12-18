@@ -65,11 +65,11 @@ def init(pot0fac,dpotfac,Nr,Nz,comm,summation,use_gpu):
   global pot0,dpot
   global Er00,Ez00,Ephi00
   global Er0m,Ez0m,Ephi0m
-  if (pot0fac>0)or(dpotfac>0):
+  if pot0fac!=0 or dpotfac!=0:
     itask1,itask2,ntasks_list=simple_partition(comm,Nr*Nz,size)
     itask1=itask1[rank]
     itask2=itask2[rank]
-    setup.Pot_init(rank)
+    setup.Pot_init(rank,pot0fac,dpotfac)
     setup.grid_deriv_init()
     inode1,inode2,_=simple_partition(comm,setup.nnode,size)
     inode1=inode1[rank]
@@ -81,8 +81,8 @@ def init(pot0fac,dpotfac,Nr,Nz,comm,summation,use_gpu):
       setup.node_to_2d_init(comm,summation,itask1,itask2,rlin,zlin)
     #end if use_gpu
     pot0,dpot,Er00,Ez00,Er0m,Ez0m=setup.efields(rlin,zlin,itask1,itask2,use_gpu)
-    pot0=comm.allreduce(pot0fac*pot0,op=summation)
-    dpot=comm.allreduce(dpotfac*dpot,op=summation)
+    pot0=comm.allreduce(pot0,op=summation)
+    dpot=comm.allreduce(dpot,op=summation)
     Er00=comm.allreduce(Er00,op=summation)
     Ez00=comm.allreduce(Ez00,op=summation)
     Er0m=comm.allreduce(Er0m,op=summation)
@@ -94,6 +94,8 @@ def init(pot0fac,dpotfac,Nr,Nz,comm,summation,use_gpu):
     Ez00=np.zeros((Nz,Nr),dtype=float)
     Er0m=np.zeros((Nz,Nr),dtype=float)
     Ez0m=np.zeros((Nz,Nr),dtype=float)
+    setup.pot0=np.zeros(len(rz),dtype=float)
+    setup.dpot=np.zeros(len(rz),dtype=float)
   #pin the starting node of the surface at the top or bottom
   if Bphi[math.floor(Nz/2),math.floor(Nr/2)]>0:
     theta0=+np.pi/2

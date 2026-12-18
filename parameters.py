@@ -20,7 +20,8 @@ if (pot0fac==0.)and(dpotfac==0.): gyro_E=False
 xgc='xgc1'#'xgc1' or 'xgca'
 input_dir='input_dir'
 adios_version=2
-pot_file='xgc.2d.03000.bp'
+pot_file='xgc.3d.03000.bp'
+pot_steps=None # e.g. range(100,6100,100) to time-average native output
 #number of uniform grid points in r and z
 Nr=1000
 Nz=1000
@@ -62,7 +63,9 @@ def write_parameters(output):
   output.write_attribute('dpotfac',np.array(dpotfac))
   output.write_attribute('dpot_fourier_maxm',np.array(dpot_fourier_maxm))
   output.write_attribute('input_dir',input_dir)
-  output.write_attribute('pot_file',pot_file)
+  output.write_attribute('pot_file',str(pot_file))
+  if pot_steps is not None:
+    output.write_attribute('pot_steps',np.asarray(list(pot_steps),dtype=np.int64))
   output.write_attribute('Nr',np.array(Nr))
   output.write_attribute('Nz',np.array(Nz))
   output.write_attribute('interp_method',interp_method)
