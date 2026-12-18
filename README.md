@@ -35,7 +35,11 @@ attributes record the resolved `pot_file` or ordered JSON list `pot_files`,
 and `pot_steps` when known.
 
 The generated `orbit.bp` includes the scaled nodal reference potentials and
-mesh coordinates for orbit-flux. The existing surface Fourier filter acts on
+mesh coordinates for orbit-flux. Its `bad_orb` vector matches the final
+integration flags in `bad.txt`, in the same order as `steps_orb`. A value of
+one indicates an integration problem. The physical loss classification is
+reported separately in `lost.txt` when enabled.
+The existing surface Fourier filter acts on
 the entrance-surface Hamiltonian as before.
 
 Use Python 3.10 or later, NumPy, SciPy, mpi4py and ADIOS2 2.10 or later.

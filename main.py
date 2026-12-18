@@ -206,9 +206,8 @@ else:
   count1=None
   bad_output=None
 if use_gpu:
-  comm.Gatherv(orbit.bad,(bad_output,count1),root=0)
-else:
-  comm.Gatherv(bad_orb,(bad_output,count1),root=0)
+  bad_orb=np.asarray(orbit.bad,dtype=np.int32)
+comm.Gatherv(bad_orb,(bad_output,count1),root=0)
 if rank==0:
   output=open('bad.txt','w')
   output.write('%8d%8d%8d\n'% (nmu,nPphi,nH))
@@ -377,6 +376,7 @@ elif (rank==0)and(bp_write)and(not adios2_mpi):
   count=np.array((steps_output.shape),dtype=int) 
   shape=count
   output.write('steps_orb',steps_output,shape,start,count)
+  output.write('bad_orb',bad_output,shape,start,count)
   output.write('dt_orb',dt_orb_output,shape,start,count)
   r_beg=np.ravel(r_beg,order='C')
   z_beg=np.ravel(z_beg,order='C')
@@ -426,6 +426,7 @@ elif (bp_write)and(adios2_mpi):
   start=np.array([iorb1,],dtype=int) 
   count=np.array([iorb2-iorb1+1,],dtype=int)
   output.write('steps_orb',steps_orb,shape,start,count)
+  output.write('bad_orb',bad_orb,shape,start,count)
   output.write('dt_orb',dt_orb_out_orb,shape,start,count)
   output.write('R_beg',r_beg[iorb1:iorb2+1],shape,start,count)
   output.write('Z_beg',z_beg[iorb1:iorb2+1],shape,start,count)
