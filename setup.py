@@ -100,14 +100,14 @@ def Bfield(rz,rlin,zlin,itask1,itask2):
 
 def Pot_init(rank,pot0fac,dpotfac,comm):
   global guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd,psi_rz
-  fname=input_dir+'/xgc.mesh.bp'
-  f=open_bp(fname,'rra')
-  guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd=read_mesh_search(f)
-  psi_rz=f.read('psi')
-  f.close()
+  from runtime import on_rank_zero
+  def read_geometry():
+    with open_bp(input_dir+'/xgc.mesh.bp','rra') as f:
+      return read_mesh_search(f),np.asarray(f.read('psi')).reshape(-1)
+  search,psi_rz=on_rank_zero(comm,read_geometry)
+  guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd=search
   global pot0,dpot
   from parameters import pot_steps
-  from runtime import on_rank_zero
   pot0,dpot=on_rank_zero(comm,lambda:reference_potential(input_dir,xgc,pot_file,pot_steps,len(psi_rz)))
   pot0*=pot0fac
   dpot*=dpotfac
