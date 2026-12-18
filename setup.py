@@ -1,5 +1,5 @@
 from parameters import xgc,input_dir,pot_file,surf_psin,surf_psitol,surf_rztol,interp_method
-import adios2 as ad
+from xgc_io import open_bp, open_step
 import numpy as np
 from scipy.interpolate import griddata
 import math
@@ -7,18 +7,18 @@ from mesh_search import read_mesh_search
 
 def Grid(Nr,Nz):
   fname=input_dir+'/xgc.mesh.bp'
-  f=ad.open(fname,'rra')
+  f=open_bp(fname,'rra')
   rz=f.read('rz')
   psi_rz=f.read('psi')
   f.close()
   fname=input_dir+'/xgc.equil.bp'
-  f=ad.open(fname,'rra')
-  rx=f.read('eq_x_r')
-  zx=f.read('eq_x_z')
-  psix=f.read('eq_x_psi')
-  Ba=f.read('eq_axis_b')
-  ra=f.read('eq_axis_r')
-  za=f.read('eq_axis_z')
+  f=open_bp(fname,'rra')
+  rx=f.scalar('eq_x_r')
+  zx=f.scalar('eq_x_z')
+  psix=f.scalar('eq_x_psi')
+  Ba=f.scalar('eq_axis_b')
+  ra=f.scalar('eq_axis_r')
+  za=f.scalar('eq_axis_z')
   f.close()
   #find the surface closest to given surf_psin
   global surf_psin #need to claim it global since its value is changed below
@@ -78,7 +78,7 @@ def Curl(r,z,fldr,fldz,fldphi,Nr,Nz):
 def Bfield(rz,rlin,zlin,itask1,itask2):
   global B
   fname=input_dir+'/xgc.bfield.bp'
-  f=ad.open(fname,'rra')
+  f=open_bp(fname,'rra')
   B=f.read('bfield')
   f.close()
   R,Z=np.meshgrid(rlin,zlin)
@@ -99,13 +99,13 @@ def Bfield(rz,rlin,zlin,itask1,itask2):
 def Pot_init(rank):
   global guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd,psi_rz
   fname=input_dir+'/xgc.mesh.bp'
-  f=ad.open(fname,'rra')
+  f=open_bp(fname,'rra')
   guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd=read_mesh_search(f)
   psi_rz=f.read('psi')
   f.close()
   global pot0,dpot
   fname=input_dir+'/'+pot_file
-  f=ad.open(fname,'rra')
+  f=open_bp(fname,'rra')
   pot0=f.read('pot0')
   dpot=f.read('dpot')
   f.close()
@@ -119,7 +119,7 @@ def Pot_init(rank):
 def grid_deriv_init():
   global nelement_r,eindex_r,value_r,nelement_z,eindex_z,value_z,basis,nnode
   fname=input_dir+'/xgc.grad_rz.bp'
-  fid=ad.open(fname,'rra')
+  fid=open_bp(fname,'rra')
   nelement_r=fid.read('nelement_r')
   eindex_r=fid.read('eindex_r')
   value_r=fid.read('value_r')

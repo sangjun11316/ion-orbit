@@ -1,4 +1,4 @@
-import adios2 as ad
+from xgc_io import open_bp, open_step
 import numpy as np
 xgc='xgc1'#'xgc1' or 'xgca'
 xgc_dir='/path/to/XGC'
@@ -8,18 +8,14 @@ step_end=4000
 dstep=20
 nsteps=(step_end-step_start)/dstep+1
 for gstep in range(step_start,step_end+dstep,dstep):
-  if xgc=='xgca':
-    fname=xgc_dir+'/xgc.2d.'+'{:0>5d}'.format(gstep)+'.bp'
-  elif xgc=='xgc1':
-    fname=xgc_dir+'/xgc.3d.'+'{:0>5d}'.format(gstep)+'.bp'
-  fid=ad.open(fname,'rra')
-  pot0=fid.read('pot0')
-  dpot=fid.read('dpot')
+  product='2d' if xgc=='xgca' else '3d'
+  with open_step(xgc_dir,product,gstep,staged_product='3d') as fid:
+    pot0=fid.read('pot0')
+    dpot=fid.read('dpot')
   if xgc=='xgc1':
     dpot=np.mean(dpot,axis=0)
   else:
     dpot=np.squeeze(dpot)
-  fid.close()
   if gstep==step_start:
     nnodes=len(pot0)
     pot0avg=np.array(pot0)
@@ -31,7 +27,7 @@ for gstep in range(step_start,step_end+dstep,dstep):
 pot0avg=pot0avg/float(nsteps)
 dpotavg=dpotavg/float(nsteps)
 #for generating orbit files
-output=ad.open('avgpot.bp','w')
+output=open_bp('avgpot.bp','w')
 output.write_attribute('xgc_dir',xgc_dir)
 output.write_attribute('step_start',np.array(step_start))
 output.write_attribute('step_end',np.array(step_end))

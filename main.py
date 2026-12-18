@@ -264,14 +264,12 @@ comm.barrier()
 #the following are for xgc to read
 adios2_mpi=False
 if bp_write:
-  import adios2
-  #Test if adios2 supports MPI. There should be a better way.
-  try:
-    output=adios2.open('orbit.bp','w',comm)
-    adios2_mpi=True
-  except:
-    if rank==0: print('Adios2 does not support MPI.',flush=True)
-    adios2_mpi=False
+  from xgc_io import open_bp, mpi_io_available
+  adios2_mpi=mpi_io_available()
+  if adios2_mpi:
+    output=open_bp('orbit.bp','w',comm)
+  elif rank==0:
+    print('ADIOS2 does not support MPI; gathering to rank zero.',flush=True)
 
 if (not bp_write)or(not adios2_mpi):
   #rank=0 gather data and output
@@ -349,7 +347,7 @@ if (rank==0)and(not bp_write):
   output.write('%8d\n'%-1)
   output.close()
 elif (rank==0)and(bp_write)and(not adios2_mpi):
-  output=adios2.open('orbit.bp','w')
+  output=open_bp('orbit.bp','w')
   write_parameters(output)
   #nmu, nPphi, nH, nt
   output.write('nmu',np.array(nmu))
