@@ -1,1 +1,50 @@
 # ion-orbit
+
+## Running with current XGC output
+
+The electrostatic tokamak workflow reads the standard files produced by XGC1
+and XGCa. The triangle lookup is constructed locally from the original mesh.
+
+Required inputs are `xgc.mesh.bp`, `xgc.equil.bp`, `xgc.bfield.bp` and
+`xgc.units.bp`. When either electric-field factor is enabled, supply
+`xgc.grad_rz.bp` and the selected 2D or 3D potential output. Use an XGC
+build that retains gradient-matrix output.
+
+Edit `parameters.py` for the orbit resolution, surface, temperature scale,
+gyroaveraging and electric-field factors. Ion mass, charge and the XGC time
+step default to the values in `xgc.units.bp`. Set an explicit value to
+override one of them.
+
+Run from the desired orbit output directory. On Perlmutter, run the following command.
+
+```bash
+srun python /path/to/ion-orbit/main.py --xgc xgc1 \
+  --input-dir /path/to/xgc-run --pot-step 3000 --gpu-mode gpu
+```
+
+Repeat `--pot-step` or configure `pot_steps=range(...)` to time-average the
+reference potential. Numbered diagnostic files and the staged `xgc.3d.bp`
+format are both supported. The toroidal mean is taken for XGC1.
+
+The generated `orbit.bp` includes the scaled nodal reference potentials and
+mesh coordinates for orbit-flux. The existing surface Fourier filter acts on
+the entrance-surface Hamiltonian as before.
+
+Use Python 3.10 or later, NumPy, SciPy, mpi4py and ADIOS2 2.10 or later.
+Install CuPy for the GPU path. For a CUDA 13 environment use
+`cupy-cuda13x` with a compatible CUDA driver and toolkit. On Perlmutter build
+mpi4py against the loaded Cray MPICH programming environment. MPI-enabled
+ADIOS2 is preferable for large orbit sets.
+
+Use `--gpu-mode cpu` for a CPU run or `--gpu-mode auto` to select CUDA when
+available on all ranks. A first run without `time.txt` uses equal orbit
+partitions.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+The BP integration test requires ADIOS2. The numerical mesh and reference
+potential tests only require NumPy.

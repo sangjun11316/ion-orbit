@@ -29,12 +29,8 @@ def init(pot0fac,dpotfac,Nr,Nz,comm,summation,use_gpu):
   size=comm.Get_size()
   #read mesh
   global rz,rlin,zlin,R,Z,psi2d,psi_surf,psix,Ra,Ba,rsurf,zsurf,theta,dist,zx
-  if rank==0:
-    rz,psi_rz,rx,zx,psi_surf,psix,Ba,rsurf,zsurf,theta,dist=setup.Grid(Nr,Nz)
-  else:
-    rz,psi_rz,rx,zx,psi_surf,psix,Ba,rsurf,zsurf,theta,dist=[None]*11
-  rz,psi_rz,rx,zx,psi_surf,psix,Ba,rsurf,zsurf,theta,dist\
-            =comm.bcast((rz,psi_rz,rx,zx,psi_surf,psix,Ba,rsurf,zsurf,theta,dist),root=0)
+  from runtime import on_rank_zero
+  rz,psi_rz,rx,zx,psi_surf,psix,Ba,rsurf,zsurf,theta,dist=on_rank_zero(comm,lambda:setup.Grid(Nr,Nz))
   rmesh=rz[:,0]
   zmesh=rz[:,1]
   rlin=np.linspace(min(rmesh),max(rmesh),Nr)
