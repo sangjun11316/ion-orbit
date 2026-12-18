@@ -20,7 +20,7 @@ if (pot0fac==0.)and(dpotfac==0.): gyro_E=False
 xgc='xgc1'#'xgc1' or 'xgca'
 input_dir='input_dir'
 adios_version=2
-pot_file='xgc.3d.03000.bp'
+pot_file=None # exact path, relative to input_dir or absolute. Default step is 3000.
 pot_steps=None # e.g. range(100,6100,100) to time-average native output
 #number of uniform grid points in r and z
 Nr=1000
@@ -56,13 +56,19 @@ def configure(argv=None):
   parser=argparse.ArgumentParser(description='Integrate ion orbits from XGC output')
   parser.add_argument('--xgc',choices=('xgc1','xgca'),default=xgc)
   parser.add_argument('--input-dir',default=input_dir)
-  parser.add_argument('--pot-file',default=pot_file)
-  parser.add_argument('--pot-step',type=int,action='append',default=None,
+  selection=parser.add_mutually_exclusive_group()
+  selection.add_argument('--pot-file',help='Exact single-step BP path, relative to input-dir or absolute')
+  selection.add_argument('--pot-step',type=int,action='append',default=None,
                       help='Global step; repeat this option to time-average')
   parser.add_argument('--gpu-mode',choices=('auto','cpu','gpu'),default=gpu_mode)
   args=parser.parse_args(argv)
-  xgc,input_dir,pot_file,gpu_mode=args.xgc,args.input_dir,args.pot_file,args.gpu_mode
-  if args.pot_step is not None: pot_steps=args.pot_step
+  xgc,input_dir,gpu_mode=args.xgc,args.input_dir,args.gpu_mode
+  if args.pot_file is not None or args.pot_step is not None:
+    pot_file,pot_steps=args.pot_file,args.pot_step
+  elif pot_file is not None and pot_steps is not None:
+    parser.error('Configure only one of pot_file and pot_steps')
+  if pot_file is None and pot_steps is None:
+    pot_steps=[3000]
 
 def initialize(comm):
   from runtime import on_rank_zero,require_files,read_units
@@ -81,7 +87,7 @@ def initialize(comm):
   if comm.Get_rank()==0:
     print(f'Main ion mass={mi:g} kg, charge={qi:g} C, dt={dt_xgc:g} s',flush=True)
 
-def write_parameters(output):
+def write_parameters(output,potential_sources):
   import numpy as np
   output.write_attribute('determine_loss',np.array(1*determine_loss))
   output.write_attribute('gyro_E',np.array(1*gyro_E))
@@ -95,9 +101,15 @@ def write_parameters(output):
   output.write_attribute('dpotfac',np.array(dpotfac))
   output.write_attribute('dpot_fourier_maxm',np.array(dpot_fourier_maxm))
   output.write_attribute('input_dir',input_dir)
-  output.write_attribute('pot_file',str(pot_file))
-  if pot_steps is not None:
-    output.write_attribute('pot_steps',np.asarray(list(pot_steps),dtype=np.int64))
+  if potential_sources:
+    import json
+    paths,steps=zip(*potential_sources)
+    if len(set(paths))==1:
+      output.write_attribute('pot_file',paths[0])
+    else:
+      output.write_attribute('pot_files',json.dumps(paths))
+    if None not in steps:
+      output.write_attribute('pot_steps',np.asarray(steps,dtype=np.int64))
   output.write_attribute('Nr',np.array(Nr))
   output.write_attribute('Nz',np.array(Nz))
   output.write_attribute('interp_method',interp_method)

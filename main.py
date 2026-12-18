@@ -359,7 +359,7 @@ if (rank==0)and(not bp_write):
   output.close()
 elif (rank==0)and(bp_write)and(not adios2_mpi):
   output=open_bp('orbit.bp','w')
-  write_parameters(output)
+  write_parameters(output,setup.potential_sources)
   write_reference_potential(output)
   #nmu, nPphi, nH, nt
   output.write('nmu',np.array(nmu))
@@ -400,7 +400,7 @@ elif (rank==0)and(bp_write)and(not adios2_mpi):
   output.write('vp_orb',vp_output,shape,start,count)
   output.close()
 elif (bp_write)and(adios2_mpi):
-  write_parameters(output)
+  write_parameters(output,setup.potential_sources)
   if rank==0: write_reference_potential(output)
   output.write('nmu',np.array(nmu))
   output.write('nPphi',np.array(nPphi))

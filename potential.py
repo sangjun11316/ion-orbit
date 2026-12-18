@@ -16,26 +16,44 @@ def potential_components(reader, nnode):
     return pot0,dpot
 
 
+def single_step(reader):
+    """Reject implicit BP step zero and inconsistent numbered-file metadata."""
+    if reader.reader.num_steps() != 1:
+        raise ValueError(f"{reader.path}: expected a single BP step. Select staged data with --pot-step")
+    match=re.fullmatch(r"xgc\.(?:2d|3d)\.(\d+)\.bp", Path(reader.path).name)
+    step=int(match.group(1)) if match else None
+    if "gstep" in reader.variables:
+        recorded=reader.scalar("gstep")
+        if step is not None and step != recorded:
+            raise ValueError(f"{reader.path}: gstep {recorded} disagrees with filename")
+        step=int(recorded)
+    return step
+
+
 def reference_potential(directory, xgc, filename, steps, nnode):
-    """Time-average the two applied axisymmetric potential components."""
+    """Return time-averaged components and the actual (path, global step) pairs."""
+    if filename is not None:
+        if steps is not None:
+            raise ValueError("Select either a potential file or global steps")
+        path=(Path(directory)/filename).resolve(strict=True)
+        with open_bp(path) as reader:
+            step=single_step(reader)
+            pot0,dpot=potential_components(reader,nnode)
+            return pot0,dpot.mean(axis=0),[(str(path),step)]
+
     product="2d" if xgc=="xgca" else "3d"
-    if steps is None:
-        # A numbered filename can also select a step in staged XGC output.
-        match=re.fullmatch(r"xgc\.(?:2d|3d)\.(\d+)\.bp",Path(filename).name)
-        if match:
-            steps=[int(match.group(1))]
-        else:
-            with open_bp(Path(directory)/filename) as reader:
-                pot0,dpot=potential_components(reader,nnode)
-                return pot0,dpot.mean(axis=0)
-    steps=list(steps)
+    steps=list(steps) if steps is not None else []
     if not steps:
         raise ValueError("pot_steps must contain at least one global time step")
     pot0=np.zeros(nnode,dtype=float)
     dpot=np.zeros(nnode,dtype=float)
+    sources=[]
     for step in steps:
         with open_step(directory,product,int(step),staged_product="3d") as reader:
+            if reader.step is None:
+                single_step(reader)
             p0,dp=potential_components(reader,nnode)
             pot0+=p0
             dpot+=dp.mean(axis=0)
-    return pot0/len(steps),dpot/len(steps)
+            sources.append((str(Path(reader.path).resolve()),int(step)))
+    return pot0/len(steps),dpot/len(steps),sources

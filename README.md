@@ -26,6 +26,14 @@ Repeat `--pot-step` or configure `pot_steps=range(...)` to time-average the
 reference potential. Numbered diagnostic files and the staged `xgc.3d.bp`
 format are both supported. The toroidal mean is taken for XGC1.
 
+With neither option set, the default is global step 3000. Use
+`--pot-file other/xgc.3d.00100.bp` for an exact single-step file, including
+a pre-averaged potential. Relative paths start at `--input-dir`. Use either
+a file or global steps. An explicit command-line selection overrides the
+configuration. Multi-step BP files require step selection. The `orbit.bp`
+attributes record the resolved `pot_file` or ordered JSON list `pot_files`,
+and `pot_steps` when known.
+
 The generated `orbit.bp` includes the scaled nodal reference potentials and
 mesh coordinates for orbit-flux. The existing surface Fourier filter acts on
 the entrance-surface Hamiltonian as before.

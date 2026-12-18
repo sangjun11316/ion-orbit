@@ -6,6 +6,8 @@ import math
 from mesh_search import read_mesh_search,read_bfield,read_gradient
 from potential import reference_potential
 
+potential_sources=[]  # Empty for magnetic-only orbits.
+
 def Grid(Nr,Nz):
   fname=input_dir+'/xgc.mesh.bp'
   f=open_bp(fname,'rra')
@@ -106,9 +108,9 @@ def Pot_init(rank,pot0fac,dpotfac,comm):
       return read_mesh_search(f),np.asarray(f.read('psi')).reshape(-1)
   search,psi_rz=on_rank_zero(comm,read_geometry)
   guess_min,inv_guess_d,guess_xtable,guess_count,guess_list,mapping,nd=search
-  global pot0,dpot
+  global pot0,dpot,potential_sources
   from parameters import pot_steps
-  pot0,dpot=on_rank_zero(comm,lambda:reference_potential(input_dir,xgc,pot_file,pot_steps,len(psi_rz)))
+  pot0,dpot,potential_sources=on_rank_zero(comm,lambda:reference_potential(input_dir,xgc,pot_file,pot_steps,len(psi_rz)))
   pot0*=pot0fac
   dpot*=dpotfac
   if rank==0: print('Using toroidally averaged reference potential',flush=True)
