@@ -1,7 +1,7 @@
 #write to bp file using adios2
 bp_write=True
 #identify loss orbits
-determine_loss=False
+determine_loss=True
 #gyroaverage the electric field
 gyro_E=True
 ngyro=8
@@ -37,7 +37,7 @@ nH=120
 nt=200
 max_step=1E4 #max number of time steps for orbit integration
 dt_xgc=None # defaults to physical time step from xgc.units.bp
-nsteps=1 #the orbit-integration timestep is dt_orb=dt_xgc/nsteps
+nsteps=20 #the orbit-integration timestep is dt_orb=dt_xgc/nsteps
 #parameters for finding the surface
 surf_psin=0.982 #normalized psi, psin=1 for the LCFS
 surf_psitol=1E-5
