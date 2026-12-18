@@ -172,19 +172,21 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,bad_input):
         dvpdte=dvpdte+dvpdtc/3.;
         drdte=drdte+drdtc/3.;
         dzdte=dzdte+dzdtc/3.;
+        vpc=vp+dvpdtc*dt_orb/2.;
         rc=r+drdtc*dt_orb/2.;
         zc=z+dzdtc*dt_orb/2.;
         if (isnan(rc+zc)){
           num_cross=1;
           break;
         }
-        //RK4 3nd step
+        //RK4 3rd step
         rhs(qi,mi,rc,zc,mu,vpc,rhs_l,Br,Bz,Bphi,Er00,Ez00,Er0m,Ez0m,gradBr,gradBz,\
             curlbr,curlbz,curlbphi,r0,z0,dr,dz,Nr,Nz);
         drdtc=rhs_l[0];dzdtc=rhs_l[1];dvpdtc=rhs_l[2];
         dvpdte=dvpdte+dvpdtc/3.;
         drdte=drdte+drdtc/3.;
         dzdte=dzdte+dzdtc/3.;
+        vpc=vp+dvpdtc*dt_orb;
         rc=r+drdtc*dt_orb;
         zc=z+dzdtc*dt_orb;
         if (isnan(rc+zc)){
