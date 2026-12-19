@@ -434,7 +434,7 @@ def calc_orb_2p(calc_gyroE,iorb,r_beg,z_beg,r_end,z_end,mu,Pphi,accel):
     output.close()
   return lost,tau[0]+tau[1],dt_orb_out,step_count,r_orb1,z_orb1,vp_orb1,bad
 
-def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage):
+def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progress=None):
   import cupy as cp
   orbit_kernel=cp.RawKernel(r'''
   extern "C" __device__
@@ -838,6 +838,8 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage):
             determine_loss,reverse,bad_gpu[idx1:idx2]))
     #need to wait for GPU to finish before launching another kernel
     cp.cuda.Stream.null.synchronize()
+    if progress is not None:
+      progress(idx2,imu)
     del Er00_gpu,Ez00_gpu,Er0m_gpu,Ez0m_gpu,Pphi_arr_gpu,r_beg_gpu,z_beg_gpu,r_end_gpu,z_end_gpu,\
         r_tmp_gpu,z_tmp_gpu,vp_tmp_gpu
 

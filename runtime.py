@@ -98,6 +98,24 @@ def gradient_bp_sign(directory, basis):
     return float(sign)
 
 
+def orbit_progress(rank, gpu, stage, total):
+    """Report completed local orbit batches without additional MPI collectives."""
+    from socket import gethostname
+    from time import monotonic
+
+    prefix = f"rank={rank} node={gethostname()} GPU={gpu} {stage}"
+    started = monotonic()
+
+    def update(completed, imu=None):
+        percent = 100.0 * completed / total if total else 100.0
+        detail = f", finished mu index {imu}" if imu is not None else ", starting"
+        print(f"{prefix}: {completed}/{total} candidates ({percent:.1f}%)"
+              f"{detail}, {monotonic()-started:.1f} s elapsed", flush=True)
+
+    update(0)
+    return update
+
+
 def select_gpu(comm, mode="auto"):
     """Select a usable GPU consistently across MPI ranks."""
     from mpi4py import MPI

@@ -1,7 +1,7 @@
 import numpy as np
 import math
 from mpi4py import MPI
-from runtime import load_parameters,select_gpu,EV_TO_J
+from runtime import load_parameters,select_gpu,orbit_progress,EV_TO_J
 
 comm=MPI.COMM_WORLD
 parameters=load_parameters(comm)
@@ -91,14 +91,23 @@ if use_gpu:
     if rank==0: print('GPU memory limit not specified, using 100% by default.',flush=True)
     if rank==0: print('Use CUPY_GPU_MEMORY_LIMIT environment variable to set memory limit.',flush=True)
     mempool.set_limit(fraction=1.)
+  # Device identifiers may be remapped within a Slurm task.
+  device=cp.cuda.Device()
+  try:
+    gpu_id=device.pci_bus_id
+  except Exception:
+    gpu_id=f"visible:{device.id}"
   loss_orb,tau_orb,dt_orb_out_orb,steps_orb,r_orb,z_orb,vp_orb=orbit.calc_orb_gpu\
-  (iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,1)
+  (iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,1,
+   progress=orbit_progress(rank,gpu_id,"Forward pass",mynorb))
   if orbit.num_bad1>0:
     loss_orb,tau_orb,dt_orb_out_orb,steps_orb,r_orb,z_orb,vp_orb=orbit.calc_orb_gpu\
-    (iorb1,iorb2,r_end,z_end,r_beg,z_beg,mu_arr,Pphi_arr,2)
+    (iorb1,iorb2,r_end,z_end,r_beg,z_beg,mu_arr,Pphi_arr,2,
+     progress=orbit_progress(rank,gpu_id,"Reverse pass",mynorb))
   if orbit.num_bad2>0:
     import orbit2d2p
-    orbit2d2p.calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,orbit.bad)
+    orbit2d2p.calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,orbit.bad,
+                         progress=orbit_progress(rank,gpu_id,"Two-point integration",mynorb))
     num_bad3=np.sum(orbit2d2p.bad)
     for iorb in range(iorb2-iorb1+1):
       if (orbit.bad[iorb]==1)and(orbit2d2p.bad[iorb]==0):
@@ -112,7 +121,9 @@ if use_gpu:
   else:
     num_bad3=0
   if determine_loss:
-    loss_orb,tau2_orb,_,_,_,_,_=orbit.calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,3)
+    loss_orb,tau2_orb,_,_,_,_,_=orbit.calc_orb_gpu(
+        iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,3,
+        progress=orbit_progress(rank,gpu_id,"Loss detection",mynorb))
     tau_orb=tau_orb+tau2_orb
 else:
   r_orb=np.zeros((mynorb,nt),dtype=float,order='C')
@@ -184,9 +195,9 @@ else:
       pctg=float(iorb-iorb1)/float(mynorb)+0.01
     if (lost)and(determine_loss): loss_orb[iorb-iorb1]=1
 t_end_tot=time.time()
+print(f"rank={rank} orbit integration finished in {(t_end_tot-t_beg_tot)/60:.2f} min; waiting for other ranks",flush=True)
 comm.barrier()
-time.sleep(rank*0.001)
-print('rank=',rank,'total time=',(t_end_tot-t_beg_tot)/60.0,'min',flush=True)
+if rank==0: print("Orbit integration finished on all ranks. Writing results...",flush=True)
 if use_gpu:
   num_bad_total1=comm.allreduce(orbit.num_bad1,op=MPI.SUM)
   num_bad_total2=comm.allreduce(orbit.num_bad2,op=MPI.SUM)

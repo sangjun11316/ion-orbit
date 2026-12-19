@@ -62,6 +62,16 @@ For flux-aligned gradient rows (`basis=0`), the conversion to R and Z uses
 psi when the poloidal field is reversed. Cylindrical rows (`basis=1`) use
 the original derivatives directly.
 
+## Integration progress
+
+The GPU solvers report each rank's node, GPU identifier, integration pass
+and fraction of its assigned orbit candidates processed. Progress updates
+occur after each existing magnetic-moment batch synchronizes on the GPU.
+A long-running batch can therefore leave its percentage unchanged for
+some time. Ranks also report when they have finished integration and are
+waiting for the others. The percentages measure completed candidates,
+rather than elapsed execution time.
+
 ## Tests
 
 ```bash
