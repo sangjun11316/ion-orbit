@@ -1,11 +1,10 @@
 import numpy as np
 import math
 from mpi4py import MPI
-import parameters
-from runtime import select_gpu,EV_TO_J
+from runtime import load_parameters,select_gpu,EV_TO_J
 
 comm=MPI.COMM_WORLD
-parameters.configure()
+parameters=load_parameters(comm)
 parameters.initialize(comm)
 
 import setup

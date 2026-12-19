@@ -10,7 +10,8 @@ Required inputs are `xgc.mesh.bp`, `xgc.equil.bp`, `xgc.bfield.bp` and
 `xgc.grad_rz.bp` and the selected 2D or 3D potential output. Use an XGC
 build that retains gradient-matrix output.
 
-Edit `parameters.py` for the orbit resolution, surface, temperature scale,
+Copy the repository's example `parameters.py` into your case directory and
+edit it for the orbit resolution, surface, temperature scale,
 gyroaveraging and electric-field factors. Ion mass, charge and the XGC time
 step default to the values in `xgc.units.bp`. Set an explicit value to
 override one of them.
@@ -18,9 +19,13 @@ override one of them.
 Run from the desired orbit output directory. On Perlmutter, run the following command.
 
 ```bash
-srun python /path/to/ion-orbit/main.py --xgc xgc1 \
+srun python /path/to/ion-orbit/main.py ./parameters.py --xgc xgc1 \
   --input-dir /path/to/xgc-run --pot-step 3000 --gpu-mode gpu
 ```
+
+The parameter file is a required first argument (relative or absolute path).
+A missing file aborts startup. The repository example is never selected
+automatically, and no `PYTHONPATH` changes are needed.
 
 Repeat `--pot-step` or configure `pot_steps=range(...)` to time-average the
 reference potential. Numbered diagnostic files and the staged `xgc.3d.bp`

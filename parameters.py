@@ -1,3 +1,4 @@
+# Example configuration. Copy this file into your case directory and pass its path to main.py.
 #write to bp file using adios2
 bp_write=True
 #identify loss orbits
