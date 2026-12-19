@@ -97,13 +97,12 @@ if use_gpu:
     gpu_id=device.pci_bus_id
   except Exception:
     gpu_id=f"visible:{device.id}"
-  loss_orb,tau_orb,dt_orb_out_orb,steps_orb,r_orb,z_orb,vp_orb=orbit.calc_orb_gpu\
-  (iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,1,
-   progress=orbit_progress(rank,gpu_id,"Forward pass",mynorb))
+  # Stages 1 and 2 flag candidates for the two-point solver without integrating.
+  loss_orb,tau_orb,dt_orb_out_orb,steps_orb,r_orb,z_orb,vp_orb=orbit.calc_orb_gpu(
+      iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,1)
   if orbit.num_bad1>0:
-    loss_orb,tau_orb,dt_orb_out_orb,steps_orb,r_orb,z_orb,vp_orb=orbit.calc_orb_gpu\
-    (iorb1,iorb2,r_end,z_end,r_beg,z_beg,mu_arr,Pphi_arr,2,
-     progress=orbit_progress(rank,gpu_id,"Reverse pass",mynorb))
+    loss_orb,tau_orb,dt_orb_out_orb,steps_orb,r_orb,z_orb,vp_orb=orbit.calc_orb_gpu(
+        iorb1,iorb2,r_end,z_end,r_beg,z_beg,mu_arr,Pphi_arr,2)
   if orbit.num_bad2>0:
     import orbit2d2p
     orbit2d2p.calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,orbit.bad,
@@ -201,7 +200,6 @@ if rank==0: print("Orbit integration finished on all ranks. Writing results...",
 if use_gpu:
   num_bad_total1=comm.allreduce(orbit.num_bad1,op=MPI.SUM)
   num_bad_total2=comm.allreduce(orbit.num_bad2,op=MPI.SUM)
-  if rank==0: print('Number of bad orbits before and after reverse integration:',num_bad_total1,num_bad_total2,flush=True)
   num_bad_total3=comm.allreduce(num_bad3,op=MPI.SUM)
   if rank==0: print('Number of bad orbits after 2-point integration:',num_bad_total3,flush=True)
 else:
