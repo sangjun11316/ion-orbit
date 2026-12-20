@@ -32,7 +32,9 @@ t_beg=time.time()
 var.init(pot0fac,dpotfac,Nr,Nz,comm,MPI.SUM,use_gpu)
 myinterp.init(var.R,var.Z)
 t_end=time.time()
-if rank==0: print('Initialization took time:',t_end-t_beg,'s',flush=True)
+if rank==0:
+  print(f"Requested surf_psin={parameters.surf_psin}, mesh psi_N={var.psi_surf/var.psix:.9f}, Ti={Ti:g} eV",flush=True)
+  print('Initialization took time:',t_end-t_beg,'s',flush=True)
 if (debug) and (rank==0):
   plots.plotEB()
   plots.write_surf()

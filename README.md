@@ -27,6 +27,15 @@ The parameter file is a required first argument (relative or absolute path).
 A missing file aborts startup. The repository example is never selected
 automatically, and no `PYTHONPATH` changes are needed.
 
+For a surface scan, pass the same case file from each output directory.
+Use `--surf-psin 0.992` to select the target normalized flux (0 < psi_N <= 1)
+and `--Ti 400` to set the velocity-grid temperature scale in eV. Each option
+defaults to its value in the case file. The case file's `configure()` parses
+these options. To keep your existing settings, copy just that function from
+the current example into your shared `parameters.py`. The `surf_psin` and `Ti`
+attributes in `orbit.bp` record the requested values. The initialization log
+also shows the mesh surface selected for that run.
+
 Repeat `--pot-step` or configure `pot_steps=range(...)` to time-average the
 reference potential. Numbered diagnostic files and the staged `xgc.3d.bp`
 format are both supported. The toroidal mean is taken for XGC1.

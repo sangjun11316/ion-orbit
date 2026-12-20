@@ -53,17 +53,24 @@ debug_dir='debug_dir'
 
 def configure(argv=None):
   import argparse
-  global xgc,input_dir,pot_file,pot_steps,gpu_mode
+  global xgc,input_dir,pot_file,pot_steps,gpu_mode,surf_psin,Ti
   parser=argparse.ArgumentParser(description='Integrate ion orbits from XGC output')
   parser.add_argument('--xgc',choices=('xgc1','xgca'),default=xgc)
   parser.add_argument('--input-dir',default=input_dir)
+  parser.add_argument('--surf-psin',type=float,default=surf_psin,help='Target normalized poloidal flux (0 < psi_N <= 1)')
+  parser.add_argument('--Ti',type=float,default=Ti,help='Ion temperature scale for the velocity grid in eV')
   selection=parser.add_mutually_exclusive_group()
   selection.add_argument('--pot-file',help='Exact single-step BP path, relative to input-dir or absolute')
   selection.add_argument('--pot-step',type=int,action='append',default=None,
                       help='Global step; repeat this option to time-average')
   parser.add_argument('--gpu-mode',choices=('auto','cpu','gpu'),default=gpu_mode)
   args=parser.parse_args(argv)
+  if not 0 < args.surf_psin <= 1:
+    parser.error('--surf-psin must satisfy 0 < psi_N <= 1')
+  if not 0 < args.Ti < float('inf'):
+    parser.error('--Ti must be a positive finite temperature in eV')
   xgc,input_dir,gpu_mode=args.xgc,args.input_dir,args.gpu_mode
+  surf_psin,Ti=args.surf_psin,args.Ti
   if args.pot_file is not None or args.pot_step is not None:
     pot_file,pot_steps=args.pot_file,args.pot_step
   elif pot_file is not None and pot_steps is not None:
