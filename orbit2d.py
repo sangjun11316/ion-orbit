@@ -6,7 +6,7 @@ import os
 from parameters import cross_psitol,cross_rztol,cross_disttol,debug,debug_dir,\
      qi,mi,nmu,nPphi,nH,nt,max_step,dt_xgc,nsteps
 
-def calc_orb(calc_gyroE,iorb,r_beg,z_beg,r_end,z_end,mu,Pphi,accel,determine_loss):
+def calc_orb(calc_gyroE,iorb,r_beg,z_beg,r_end,z_end,mu,Pphi,accel,determine_loss,exterior=None):
   global myEr00,myEz00,myEr0m,myEz0m
   if calc_gyroE: myEr00,myEz00,myEr0m,myEz0m=var.efield(int(iorb/(nPphi*nH)-var.imu1))
 
@@ -47,7 +47,7 @@ def calc_orb(calc_gyroE,iorb,r_beg,z_beg,r_end,z_end,mu,Pphi,accel,determine_los
   else:
     num_cross=0
   lost=False #whether the particle is lost to the wall
-  if debug:
+  if debug and accel>0:
     debug_count=0
     if not(os.path.isdir(debug_dir)): os.mkdir(debug_dir)
     output=open(debug_dir+'/'+str(iorb)+'.txt','w')
@@ -65,7 +65,7 @@ def calc_orb(calc_gyroE,iorb,r_beg,z_beg,r_end,z_end,mu,Pphi,accel,determine_los
 
       if num_cross==0: step_count=step_count+1
 
-    if(debug)and(it%nsteps==0):
+    if debug and accel>0 and it%nsteps==0:
       debug_count=debug_count+1
       output.write('%19.10E %19.10E\n'%(r,z))
       
@@ -120,6 +120,7 @@ def calc_orb(calc_gyroE,iorb,r_beg,z_beg,r_end,z_end,mu,Pphi,accel,determine_los
       break
 
     tau=tau+dt_orb
+    if exterior is not None: last=(r,z,vp)
     #check if the orbit has crossed the surface
     psi=myinterp.TwoD(var.psi2d,r,z)
     psi=psi[4]
@@ -184,7 +185,18 @@ def calc_orb(calc_gyroE,iorb,r_beg,z_beg,r_end,z_end,mu,Pphi,accel,determine_los
       break
     #end of the time loop
 
-  if debug:  
+  if exterior is not None and (lost or num_cross==2 or accel<0):
+    # Scratch contains the launch and every nsteps-th state before the final point.
+    count=min(it_count,nt-1)
+    indices=np.arange(count)*it_count//count
+    if tau==0.: last=(r_tmp[0],z_tmp[0],vp_tmp[0])
+    for data,tmp,end in zip((r_orb1,z_orb1,vp_orb1),(r_tmp,z_tmp,vp_tmp),last):
+      data[:count]=tmp[indices]
+      data[count]=end
+    stop=-1 if num_cross==1 and not lost else int(lost)
+    exterior.store(iorb,stop,tau,count+1 if tau else 1,r_orb1,z_orb1,vp_orb1)
+
+  if debug and accel>0:
     output.write('%8d\n'%-1)
     output.seek(0)
     output.write('%8d\n'%debug_count)
@@ -434,7 +446,7 @@ def calc_orb_2p(calc_gyroE,iorb,r_beg,z_beg,r_end,z_end,mu,Pphi,accel):
     output.close()
   return lost,tau[0]+tau[1],dt_orb_out,step_count,r_orb1,z_orb1,vp_orb1,bad
 
-def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progress=None):
+def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progress=None,save_exterior=False,loss_mask=None):
   import cupy as cp
   orbit_kernel=cp.RawKernel(r'''
   extern "C" __device__
@@ -508,12 +520,12 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progr
     int Nsurf,int nt,double* Bmag,double* Br,double* Bz,double* Bphi,double* Er00,double* Ez00,\
     double* Er0m,double* Ez0m,double* gradBr,double* gradBz,double* curlbr,double* curlbz,double* curlbphi,\
     double* Pphi_arr,double* psi2d,double* dist,double psix,double zx,double ra,double za,double cross_psitol,\
-    double cross_rztol,double cross_disttol,bool determine_loss,bool reverse,int* bad)
+    double cross_rztol,double cross_disttol,bool determine_loss,bool reverse,int* bad,bool save_exterior)
   {
     int iorb0,iorb,num_cross,step_count,itheta,t_ind,it_count,nsteps_local;
     double r,z,vp,r0,z0,dr,dz,rc,zc,vpc,drdtc,dzdtc,dvpdtc,drdte,dzdte,dvpdte,rhs_l[3];
     double theta_l,dtheta,wtheta,wt,tau,Bmag_l,Bphi_l,psi,dist_l,dist_surf,tmp;
-    double dt_orb0;
+    double dt_orb0,last_r,last_z,last_vp;
     bool lost;
     r0=rlin[0];
     z0=zlin[0];
@@ -568,6 +580,11 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progr
       Bmag_l=TwoD(Bmag,r,z,dr,dz,r0,z0,Nr,Nz);
       Bphi_l=TwoD(Bphi,r,z,dr,dz,r0,z0,Nr,Nz);
       vp=(Pphi_arr[iorb]-qi*psi_surf)/mi/r/Bphi_l*Bmag_l;
+      if (save_exterior){
+        last_r=r;
+        last_z=z;
+        last_vp=vp;
+      }
       for (int it=0;it<max_step*nsteps;it++){
         if (isnan(r+z)){
          if (num_cross==1) lost=true;
@@ -644,6 +661,11 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progr
           break;
         } 
         tau=tau+dt_orb;
+        if (save_exterior){
+          last_r=r;
+          last_z=z;
+          last_vp=vp;
+        }
         psi=TwoD(psi2d,r,z,dr,dz,r0,z0,Nr,Nz);
         theta_l=atan2(z-za,r-ra);
         if (theta_l<=theta[0]) theta_l+=8*atan(1.);
@@ -739,12 +761,26 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progr
       }//end for it
       if ((! determine_loss)&&(step_count>nt)){
         dt_orb=dt_orb*2;
-      }else if((determine_loss)and(num_cross==1)and(! lost)){
+      }else if(determine_loss && num_cross==1 && !lost && !reverse){
         dt_orb=dt_orb*2;
       }else{
+        if (save_exterior){
+          int count=it_count<nt ? it_count : nt-1;
+          int offset=iorb*nt;
+          for (int j=0;j<count;j++){
+            int k=iorb0*max_step+j*it_count/count;
+            r_orb1[offset+j]=r_tmp[k];
+            z_orb1[offset+j]=z_tmp[k];
+            vp_orb1[offset+j]=vp_tmp[k];
+          }
+          r_orb1[offset+count]=last_r;
+          z_orb1[offset+count]=last_z;
+          vp_orb1[offset+count]=last_vp;
+          step_count=tau==0. ? 1 : count+1;
+        }
         steps_orb[iorb]=step_count;
         tau_orb[iorb]=tau;
-        loss_orb[iorb]=int(lost);
+        loss_orb[iorb]=(reverse && num_cross==1 && !lost) ? -1 : int(lost);
         dt_orb=dt_orb0;//reset dt_orb and go to the next orbit
         iorb=iorb+nblocks_max;
       }
@@ -766,12 +802,12 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progr
   if stage==2:
     reverse=True
     determine_loss=False
-  if stage==3:
-    reverse=False
+  if stage>=3:
+    reverse=stage==4
     determine_loss=True
   global r_orb_gpu,z_orb_gpu,vp_orb_gpu,steps_orb_gpu,dt_orb_out_orb_gpu,loss_orb_gpu,tau_orb_gpu
   global bad,bad_gpu,num_bad1,num_bad2
-  if (stage==1)or(stage==3):
+  if (stage==1)or(stage>=3):
     r_orb_gpu=cp.zeros((mynorb*nt,),dtype=cp.float64,order='C')
     z_orb_gpu=cp.zeros((mynorb*nt,),dtype=cp.float64,order='C')
     vp_orb_gpu=cp.zeros((mynorb*nt,),dtype=cp.float64,order='C')
@@ -781,6 +817,8 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progr
     tau_orb_gpu=cp.zeros((mynorb,),dtype=cp.float64)
     bad_gpu=cp.zeros((mynorb,),dtype=cp.int32)
 
+  if stage==4:
+    bad_gpu=cp.asarray(loss_mask,dtype=cp.int32)
   dt_orb=dt_xgc/float(nsteps)
   rlin_gpu=cp.asarray(var.rlin,dtype=cp.float64)
   zlin_gpu=cp.asarray(var.zlin,dtype=cp.float64)
@@ -835,7 +873,7 @@ def calc_orb_gpu(iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,stage,progr
             int(Nsurf),int(nt),Bmag_gpu,Br_gpu,Bz_gpu,Bphi_gpu,Er00_gpu,Ez00_gpu,Er0m_gpu,Ez0m_gpu,\
             gradBr_gpu,gradBz_gpu,curlbr_gpu,curlbz_gpu,curlbphi_gpu,Pphi_arr_gpu,psi2d_gpu,dist_gpu,\
             float(var.psix),float(var.zx),ra,za,cross_psitol,cross_rztol,cross_disttol,\
-            determine_loss,reverse,bad_gpu[idx1:idx2]))
+            determine_loss,reverse,bad_gpu[idx1:idx2],save_exterior))
     #need to wait for GPU to finish before launching another kernel
     cp.cuda.Stream.null.synchronize()
     if progress is not None:

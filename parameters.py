@@ -3,6 +3,9 @@
 bp_write=True
 #identify loss orbits
 determine_loss=True
+# Save sampled exterior paths in orbit_exterior.bp for confined and lost orbits.
+# Confined orbits run from surface exit to reentry. Lost orbits also have a backward branch.
+save_exterior=False
 #gyroaverage the electric field
 gyro_E=True
 ngyro=8
@@ -53,7 +56,7 @@ debug_dir='debug_dir'
 
 def configure(argv=None):
   import argparse
-  global xgc,input_dir,pot_file,pot_steps,gpu_mode,surf_psin,Ti
+  global xgc,input_dir,pot_file,pot_steps,gpu_mode,surf_psin,Ti,save_exterior
   parser=argparse.ArgumentParser(description='Integrate ion orbits from XGC output')
   parser.add_argument('--xgc',choices=('xgc1','xgca'),default=xgc)
   parser.add_argument('--input-dir',default=input_dir)
@@ -64,7 +67,9 @@ def configure(argv=None):
   selection.add_argument('--pot-step',type=int,action='append',default=None,
                       help='Global step; repeat this option to time-average')
   parser.add_argument('--gpu-mode',choices=('auto','cpu','gpu'),default=gpu_mode)
+  parser.add_argument('--save-exterior',action='store_true',default=save_exterior)
   args=parser.parse_args(argv)
+  save_exterior=args.save_exterior
   if not 0 < args.surf_psin <= 1:
     parser.error('--surf-psin must satisfy 0 < psi_N <= 1')
   if not 0 < args.Ti < float('inf'):

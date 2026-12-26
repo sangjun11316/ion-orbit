@@ -53,6 +53,33 @@ mesh coordinates for orbit-flux. Its `bad_orb` vector matches the final
 integration flags in `bad.txt`, in the same order as `steps_orb`. A value of
 one indicates an integration problem. The physical loss classification is
 reported separately in `lost.txt` when enabled.
+
+### Optional exterior paths
+
+Set `save_exterior=True` in the case file or pass `--save-exterior` with the
+updated example configuration. This requires `bp_write=True` and
+`determine_loss=True`. The default is off. Enabled runs add matching
+`orbit_id` and actual `mesh_psin` attributes to `orbit.bp` and write
+`orbit_exterior.bp` beside it. Keep the two files together.
+
+For confined orbits, the saved forward path runs from the nominal surface
+exit to the first detected reentry. For lost orbits, it runs to the last
+valid state before field exit. Both use the accepted loss-detection pass,
+including timestep retries. Lost orbits also
+run backward from the nominal beginning for at most `max_step*nsteps` RK4
+substeps at `-dt_xgc/nsteps`. Only forward loss detection contributes to
+`lost.txt` and the exterior part of `tau.txt`. Field exit denotes the solver's
+loss criterion, not a resolved wall intersection.
+
+Index `start`, `steps`, `stop` and signed duration `tau` [s] by
+`[(imu*nPphi+iPphi)*nH+iH, direction]`, forward 0 and backward 1.
+Zero steps means absent. Stop codes are 0 for reentry, 1 for field exit
+and -1 for the backward step limit. Read `trajectory[start:start+steps, :]`
+for R [m], Z [m] and parallel velocity [m/s] in integration order.
+Each branch retains at most `nt` states sampled from the solver's scratch
+history every `nsteps` substeps, downsampled for long paths, plus the final
+valid state within that cap. Sample spacing can vary.
+
 The existing surface Fourier filter acts on
 the entrance-surface Hamiltonian as before.
 

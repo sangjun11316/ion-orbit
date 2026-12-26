@@ -5,6 +5,9 @@ from runtime import load_parameters,select_gpu,orbit_progress,EV_TO_J
 
 comm=MPI.COMM_WORLD
 parameters=load_parameters(comm)
+save_exterior=getattr(parameters,'save_exterior',False)
+if save_exterior and not (parameters.determine_loss and parameters.bp_write):
+  raise ValueError('save_exterior requires determine_loss=True and bp_write=True')
 parameters.initialize(comm)
 
 import setup
@@ -85,6 +88,14 @@ if rank==0:
   output.write('%8d\n'%-1)
   output.close()
 #determine orbit trajectories through RK4 integration
+if save_exterior:
+  import uuid
+  from exterior import Branch,write_exterior
+  orbit_id=comm.bcast(uuid.uuid4().hex if rank==0 else None,root=0)
+  forward=Branch(iorb1,mynorb)
+  backward=Branch(iorb1,mynorb)
+else:
+  forward=None
 t_beg_tot=time.time()
 if use_gpu:
   mempool = cp.get_default_memory_pool()
@@ -122,9 +133,15 @@ if use_gpu:
   else:
     num_bad3=0
   if determine_loss:
-    loss_orb,tau2_orb,_,_,_,_,_=orbit.calc_orb_gpu(
+    result=orbit.calc_orb_gpu(
         iorb1,iorb2,r_beg,z_beg,r_end,z_end,mu_arr,Pphi_arr,3,
-        progress=orbit_progress(rank,gpu_id,"Loss detection",mynorb))
+        progress=orbit_progress(rank,gpu_id,"Loss detection",mynorb),save_exterior=save_exterior)
+    loss_orb,tau2_orb=result[:2]
+    if save_exterior: forward.from_gpu(result)
+    del result
+    if save_exterior and np.any(loss_orb):
+      backward.from_gpu(orbit.calc_orb_gpu(iorb1,iorb2,r_end,z_end,r_beg,z_beg,mu_arr,Pphi_arr,4,
+                          save_exterior=True,loss_mask=loss_orb))
     tau_orb=tau_orb+tau2_orb
 else:
   r_orb=np.zeros((mynorb,nt),dtype=float,order='C')
@@ -187,9 +204,12 @@ else:
       lost=False
       while (not lost)and(tau2==0.):
         lost,tau2,_,_,_,_,_,_=orbit.calc_orb(calc_gyroE,iorb,r_beg[imu,iPphi,iH],\
-              z_beg[imu,iPphi,iH],r_end[imu,iPphi,iH],z_end[imu,iPphi,iH],mu,Pphi,accel,True)
+              z_beg[imu,iPphi,iH],r_end[imu,iPphi,iH],z_end[imu,iPphi,iH],mu,Pphi,accel,True,forward)
         accel=accel*2
       tau_orb[iorb-iorb1]=tau_orb[iorb-iorb1]+tau2
+      if save_exterior and lost:
+        orbit.calc_orb(False,iorb,r_end[imu,iPphi,iH],z_end[imu,iPphi,iH],r_beg[imu,iPphi,iH],
+                       z_beg[imu,iPphi,iH],mu,Pphi,-1,True,backward)
     if (float(iorb-iorb1)/float(mynorb))>pctg:
       t_end=time.time()
       print('rank=',rank,'finished',int(pctg*100),'% in ',t_end-t_beg_tot,'s',flush=True)
@@ -369,6 +389,9 @@ if (rank==0)and(not bp_write):
 elif (rank==0)and(bp_write)and(not adios2_mpi):
   output=open_bp('orbit.bp','w')
   write_parameters(output,setup.potential_sources)
+  if save_exterior:
+    output.write_attribute("orbit_id",orbit_id)
+    output.write_attribute("mesh_psin",np.array(var.psi_surf/var.psix))
   write_reference_potential(output)
   #nmu, nPphi, nH, nt
   output.write('nmu',np.array(nmu))
@@ -411,6 +434,9 @@ elif (rank==0)and(bp_write)and(not adios2_mpi):
   output.close()
 elif (bp_write)and(adios2_mpi):
   write_parameters(output,setup.potential_sources)
+  if save_exterior:
+    output.write_attribute("orbit_id",orbit_id)
+    output.write_attribute("mesh_psin",np.array(var.psi_surf/var.psix))
   if rank==0: write_reference_potential(output)
   output.write('nmu',np.array(nmu))
   output.write('nPphi',np.array(nPphi))
@@ -449,5 +475,7 @@ elif (bp_write)and(adios2_mpi):
   output.write('Z_orb',z_orb,shape,start,count)
   output.write('vp_orb',vp_orb,shape,start,count)
   output.close()
+if save_exterior:
+  write_exterior(comm,adios2_mpi,orbit_id,norb,forward,backward)
 #end of output
 comm.barrier()
